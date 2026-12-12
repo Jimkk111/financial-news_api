@@ -98,8 +98,8 @@ public class OpenAiCompatibleClient {
     @Value("${ai.model:gpt-3.5-turbo}") private String model;
     @Value("${ai.max-tokens:2000}") private int maxTokens;
     @Value("${ai.temperature:0.7}") private double temperature;
-    /** 联网搜索：仅 mimo-v2.5 / mimo-v2.5-pro 支持，与默认对话模型可不同 */
-    @Value("${ai.web-search.model:mimo-v2.5-pro}") private String webSearchModel;
+    /** 联网搜索可使用与默认对话不同的模型。 */
+    @Value("${ai.web-search.model:mimo-v2.6-pro}") private String webSearchModel;
     @Value("${ai.web-search.max-keyword:3}") private int webSearchMaxKeyword;
     /** false=意图识别（模型自行判断是否搜索，省钱）；true=强制每次搜索 */
     @Value("${ai.web-search.force-search:false}") private boolean webSearchForce;

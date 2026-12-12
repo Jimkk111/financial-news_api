@@ -24,8 +24,6 @@ public class SwaggerConfig {
                 .info(new Info()
                         .title("财经新闻 API 服务")
                         .version("1.0.0")
-                        .description("财经新闻 API 服务 - Spring Boot 重构版，提供新闻资讯、用户管理、AI对话等功能")
-                        .contact(new Contact().name("Financial News Team").email("dev@example.com"))
                         .license(new License().name("MIT").url("https://opensource.org/licenses/MIT"))
                 )
                 .addSecurityItem(new SecurityRequirement().addList("BearerAuth"))

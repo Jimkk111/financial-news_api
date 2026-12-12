@@ -16,12 +16,13 @@
     <version>1.0.0</version>
     <packaging>jar</packaging>
     <name>financial-news-api</name>
-    <description>财经新闻 API 服务 - Spring Boot 重构版</description>
+    <description>财经新闻 API 服务</description>
 
     <properties>
         <java.version>23</java.version>
         <mybatis-spring-boot.version>3.0.4</mybatis-spring-boot.version>
         <knife4j.version>4.5.0</knife4j.version>
+        <springdoc.version>2.8.9</springdoc.version>
         <jjwt.version>0.12.3</jjwt.version>
         <hutool.version>5.8.24</hutool.version>
         <langchain4j.version>0.35.0</langchain4j.version>
@@ -81,11 +82,16 @@
             <version>${mybatis-spring-boot.version}</version>
         </dependency>
 
-        <!-- Knife4j (Swagger 增强) -->
+        <!-- 保留 /doc.html 静态页面，OpenAPI 由兼容 Spring Boot 3.4 的 Springdoc 生成 -->
         <dependency>
             <groupId>com.github.xiaoymin</groupId>
-            <artifactId>knife4j-openapi3-jakarta-spring-boot-starter</artifactId>
+            <artifactId>knife4j-openapi3-ui</artifactId>
             <version>${knife4j.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+            <version>${springdoc.version}</version>
         </dependency>
 
         <!-- JWT (jjwt) -->
@@ -114,14 +120,14 @@
             <version>${hutool.version}</version>
         </dependency>
 
-        <!-- jsoup HTML 解析（存量 HTML 正文转块级 JSON 迁移用 + 爬虫网页解析） -->
+        <!-- jsoup HTML 解析 -->
         <dependency>
             <groupId>org.jsoup</groupId>
             <artifactId>jsoup</artifactId>
             <version>1.17.2</version>
         </dependency>
 
-        <!-- TinyPinyin（行情标的名拼音首字母检索，行情模块用） -->
+        <!-- TinyPinyin -->
         <dependency>
             <groupId>io.github.biezhi</groupId>
             <artifactId>TinyPinyin</artifactId>
@@ -135,14 +141,14 @@
             <version>${langchain4j.version}</version>
         </dependency>
 
-        <!-- LangChain4j OpenAI 兼容（支持 DeepSeek 等 OpenAI-compatible API） -->
+        <!-- LangChain4j OpenAI  -->
         <dependency>
             <groupId>dev.langchain4j</groupId>
             <artifactId>langchain4j-open-ai</artifactId>
             <version>${langchain4j.version}</version>
         </dependency>
 
-        <!-- AI 对话直连客户端：解析思考型模型的 reasoning_content（langchain4j/openai4j 不映射该字段） -->
+        <!-- AI 对话直连客户端：解析思考型模型的 reasoning_content-->
         <dependency>
             <groupId>com.squareup.okhttp3</groupId>
             <artifactId>okhttp</artifactId>
@@ -154,7 +160,7 @@
             <version>4.12.0</version>
         </dependency>
 
-        <!-- 阿里云 OSS（新闻图片/视频上传） -->
+        <!-- 阿里云 OSS -->
         <dependency>
             <groupId>com.aliyun.oss</groupId>
             <artifactId>aliyun-sdk-oss</artifactId>

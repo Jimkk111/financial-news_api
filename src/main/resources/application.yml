@@ -35,7 +35,7 @@ spring:
           max-wait: -1ms
       timeout: 3000ms
 
-  # 邮件配置（本地默认 163，凭据为空时发送时才报错，不阻断启动）
+  # 邮件配置
   mail:
     host: ${MAIL_HOST:smtp.163.com}
     port: ${MAIL_PORT:465}
@@ -50,7 +50,7 @@ spring:
             required: true
     default-encoding: UTF-8
 
-  # 文件上传配置（上限取视频 200MB；头像等小文件由业务层自行校验更小的上限）
+  # 文件上传配置
   servlet:
     multipart:
       enabled: true
@@ -64,14 +64,14 @@ spring:
     serialization:
       write-dates-as-timestamps: false
 
-# MyBatis 配置（原生 MyBatis，软删除过滤条件显式写在 mapper XML 中；createdAt/updatedAt 由 AuditTimeFillInterceptor 自动填充）
+# MyBatis 配置
 mybatis:
   mapper-locations: classpath*:/mapper/**/*.xml
   configuration:
     map-underscore-to-camel-case: true
     log-impl: ${MYBATIS_LOG_IMPL:org.apache.ibatis.logging.stdout.StdOutImpl}
 
-# 确定性采集流水线（无 LLM 编排）
+# 确定性采集流水线
 crawler:
   ingest:
     max-articles-per-source: 20
@@ -98,7 +98,7 @@ crawler:
       eastmoney:
         enabled: true
         category: A股
-  # 爬虫 Agent 配置（旧 LLM 编排链路，默认关闭；本地默认个人端点）
+  # 爬虫 Agent 配置
   agent:
     # 未显式启用时不创建爬虫 Agent，避免缺少 key 阻断应用启动
     enabled: ${CRAWLER_AGENT_ENABLED:false}
@@ -112,14 +112,7 @@ crawler:
     # HTTP 请求超时（秒）
     http-timeout: 120
 
-# Knife4j (Swagger) 配置
-knife4j:
-  enable: ${KNIFE4J_ENABLE:true}
-  setting:
-    language: zh_cn
-    enable-swagger-models: true
-    enable-document-manage: true
-
+# 接口文档配置
 springdoc:
   swagger-ui:
     path: /swagger-ui.html
@@ -130,7 +123,7 @@ springdoc:
       paths-to-match: /api/**
       packages-to-scan: com.financial.news.controller
 
-# JWT 配置（基座带本地默认值，开箱即用；生产由 application-prod.yml 覆盖为强制环境变量）
+# JWT 配置
 jwt:
   secret: ${JWT_SECRET:dev-jwt-secret-key-local-only-0123456789abcdef!}
   expiration: ${JWT_EXPIRATION:604800000}
@@ -141,16 +134,16 @@ jwt:
     secure: ${JWT_COOKIE_SECURE:false}       # 生产环境必须为 true
     same-site: Lax
 
-# AI 服务配置（OpenAI 兼容接口，本地默认个人端点；生产由 application-prod.yml 覆盖）
+# AI 服务配置
 ai:
   api-key: ${AI_API_KEY:}
   api-base-url: ${AI_BASE_URL:https://api.xiaomimimo.com/v1}
   model: ${AI_MODEL:mimo-v2.6-flash}
   max-tokens: ${AI_MAX_TOKENS:2000}
   temperature: ${AI_TEMPERATURE:0.7}
-  # 联网搜索（MiMo Web Search 插件，需服务商控制台开通；仅 mimo-v2.5 / mimo-v2.5-pro 支持）
+  # 联网搜索
   web-search:
-    model: ${AI_WEB_SEARCH_MODEL:mimo-v2.5-pro}   # webSearch=true 时使用的模型
+    model: ${AI_WEB_SEARCH_MODEL:mimo-v2.6-pro}   # webSearch=true 时使用的模型
     max-keyword: ${AI_WEB_SEARCH_MAX_KEYWORD:3}   # 每轮搜索并发关键词数，按次计费，控制成本
     force-search: ${AI_WEB_SEARCH_FORCE:false}    # false=意图识别(模型自行判断)；true=强制搜索
 
@@ -176,7 +169,7 @@ upload:
     region: ${OSS_REGION:} # 标准 Endpoint 可自动推断地域
     signed-url-ttl-seconds: ${OSS_SIGNED_URL_TTL_SECONDS:3600}
 
-# 行情模块配置（公开只读接口：/api/quotes/**；长桥需要配置凭证，生产通过环境变量注入）
+# 行情模块配置
 quote:
   provider:
     primary: ${QUOTE_PROVIDER:longport} # 主源：longport | itick | eastmoney | sina

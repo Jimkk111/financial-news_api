@@ -76,7 +76,7 @@ deploy/                           部署配置
 - [行情前端接入](docs/quote-frontend-integration.md)
 - [长桥行情配置](docs/quote-longport-integration.md)
 
-新闻和行情查询接口公开，草稿、收藏、AI 对话等接口需要登录。开发环境的 API 文档入口为 `/doc.html`，生产配置默认关闭 Knife4j。
+新闻和行情查询接口公开，草稿、收藏、AI 对话等接口需要登录。本地接口文档入口为 `http://localhost:3000/doc.html`，也可访问 `/swagger-ui.html` 或直接查看 `/v3/api-docs/default` 的 OpenAPI JSON。
 
 ## 许可证
 

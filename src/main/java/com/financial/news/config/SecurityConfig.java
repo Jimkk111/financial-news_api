@@ -49,7 +49,7 @@ public class SecurityConfig {
                 // 不放行会让 sendError 触发的 /error 再次被拒，异常逃逸到 Tomcat
                 .requestMatchers("/error").permitAll()
                 // Swagger / Knife4j 放行
-                .requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/doc.html", "/webjars/**", "/swagger-resources/**", "/favicon.ico").permitAll()
+                .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**", "/doc.html", "/webjars/**", "/swagger-resources/**", "/favicon.ico").permitAll()
                 // 公开接口
                 .requestMatchers("/health", "/api").permitAll()
                 .requestMatchers("/api/auth/**").permitAll()
