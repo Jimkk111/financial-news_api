@@ -66,11 +66,38 @@ class OpenAiCompatibleClientStreamTest {
         assertEquals("reply", result.content());
     }
 
+    @Test void httpFailureReportsStatusAndProviderCodeWithoutRawMessage() {
+        serve(401, "application/json",
+                "{\"error\":{\"code\":\"invalid_api_key\",\"message\":\"Rejected credential test-key\"}}");
+
+        var error = assertThrows(OpenAiCompatibleClient.AiRemoteException.class,
+                () -> client.stream(List.of(), new OpenAiCompatibleClient.StreamCallback() {}, false));
+
+        assertTrue(error.getMessage().contains("httpStatus=401"));
+        assertTrue(error.getMessage().contains("providerCode=invalid_api_key"));
+        assertFalse(error.getMessage().contains("test-key"));
+    }
+
+    @Test void successfulHttpResponseWithWrongContentTypeIsDiagnosed() {
+        serve(200, "text/html", "<html>proxy response</html>");
+
+        var error = assertThrows(OpenAiCompatibleClient.AiRemoteException.class,
+                () -> client.stream(List.of(), new OpenAiCompatibleClient.StreamCallback() {}, false));
+
+        assertTrue(error.getMessage().contains("httpStatus=200"));
+        assertTrue(error.getMessage().contains("text/event-stream"));
+        assertFalse(error.getMessage().contains("proxy response"));
+    }
+
     private void serve(String data) {
+        serve(200, "text/event-stream", data);
+    }
+
+    private void serve(int statusCode, String contentType, String data) {
         server.createContext("/v1/chat/completions", exchange -> {
-            exchange.getResponseHeaders().set("Content-Type", "text/event-stream");
+            exchange.getResponseHeaders().set("Content-Type", contentType);
             byte[] body = data.getBytes(StandardCharsets.UTF_8);
-            exchange.sendResponseHeaders(200, body.length);
+            exchange.sendResponseHeaders(statusCode, body.length);
             exchange.getResponseBody().write(body);
             exchange.close();
         });

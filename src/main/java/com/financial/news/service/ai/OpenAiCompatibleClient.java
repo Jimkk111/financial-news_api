@@ -23,6 +23,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.regex.Pattern;
 
 /**
  * OpenAI 兼容接口直连客户端
@@ -81,15 +82,15 @@ public class OpenAiCompatibleClient {
         private void detach() { stop.set(null); }
     }
 
-    /** 上游调用失败（网络错误 / 非 2xx / 流中断），message 已脱敏为可记日志的摘要 */
+    /** 上游调用失败，消息只包含可记录的诊断信息。 */
     public static class AiRemoteException extends RuntimeException {
         public AiRemoteException(String message) { super(message); }
         public AiRemoteException(String message, Throwable cause) { super(message, cause); }
     }
 
     private static final MediaType JSON = MediaType.parse("application/json; charset=utf-8");
-    /** 上游错误响应体只保留前 500 字符进异常消息，避免日志与异常膨胀 */
-    private static final int ERROR_BODY_LIMIT = 500;
+    private static final int ERROR_BODY_LIMIT_BYTES = 4096;
+    private static final Pattern PROVIDER_ERROR_CODE = Pattern.compile("[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}");
     /** 后台上游调用上限，独立于浏览器订阅超时。 */
     private static final long STREAM_AWAIT_SECONDS = 280;
 
@@ -141,9 +142,11 @@ public class OpenAiCompatibleClient {
                 .callTimeout(60, TimeUnit.SECONDS)
                 .build();
         try (Response response = callScoped.newCall(request).execute()) {
-            if (!response.isSuccessful() || response.body() == null) {
-                throw new AiRemoteException("AI 接口返回 " + response.code()
-                        + (response.body() != null ? ": " + readBodyLimited(response) : ""));
+            if (!response.isSuccessful()) {
+                throw httpFailure(response);
+            }
+            if (response.body() == null) {
+                throw new AiRemoteException("AI 上游响应体为空, httpStatus=" + response.code());
             }
             JsonNode message = mapper.readTree(response.body().string())
                     .path("choices").path(0).path("message");
@@ -152,7 +155,7 @@ public class OpenAiCompatibleClient {
                     message.path("reasoning_content").asText(""),
                     parseAnnotations(message.path("annotations")));
         } catch (IOException e) {
-            throw new AiRemoteException("AI 接口调用失败: " + rootMessage(e), e);
+            throw new AiRemoteException("AI 接口调用失败, cause=" + e.getClass().getSimpleName(), e);
         }
     }
 
@@ -187,7 +190,9 @@ public class OpenAiCompatibleClient {
                         return;
                     }
                     JsonNode chunk = mapper.readTree(data);
-                    if (chunk.has("error")) throw new AiRemoteException("AI 上游流返回错误");
+                    if (chunk.has("error")) {
+                        throw new AiRemoteException("AI 上游流返回错误" + providerErrorCode(chunk));
+                    }
                     JsonNode choice = chunk.path("choices").path(0);
                     JsonNode delta = choice.path("delta");
                     // 部分 OpenAI 兼容实现（vLLM/中转站）最后会发一个 choices 为空的 usage 块，path() 天然跳过
@@ -228,17 +233,13 @@ public class OpenAiCompatibleClient {
 
             @Override
             public void onFailure(EventSource source, Throwable t, Response response) {
-                if (response != null) {
-                    int code = response.code();
-                    String body = readBodyLimited(response);
-                    response.close();
-                    failure.compareAndSet(null, new AiRemoteException(
-                            "AI 流式接口返回 " + code + (body.isEmpty() ? "" : ": " + body)));
-                } else {
-                    failure.compareAndSet(null, t != null ? t
-                            : new AiRemoteException("AI 流式接口连接失败"));
+                try {
+                    failure.compareAndSet(null, streamFailure(t, response));
+                } catch (RuntimeException e) {
+                    failure.compareAndSet(null, e);
+                } finally {
+                    done.countDown();
                 }
-                done.countDown();
             }
         };
 
@@ -264,7 +265,7 @@ public class OpenAiCompatibleClient {
             throw ae;
         }
         if (t != null) {
-            throw new AiRemoteException("AI 流式调用失败: " + rootMessage(t), t);
+            throw new AiRemoteException("AI 流式处理失败, cause=" + t.getClass().getSimpleName(), t);
         }
         return new ChatResult(content.toString(), reasoning.toString(), List.copyOf(sources));
     }
@@ -328,23 +329,43 @@ public class OpenAiCompatibleClient {
         return result;
     }
 
-    private String readBodyLimited(Response response) {
-        try {
-            if (response.body() == null) {
-                return "";
-            }
-            String text = response.body().string();
-            return text.length() > ERROR_BODY_LIMIT ? text.substring(0, ERROR_BODY_LIMIT) + "..." : text;
-        } catch (IOException e) {
-            return "";
+    private AiRemoteException streamFailure(Throwable cause, Response response) {
+        String causeDetail = cause == null ? "" : ", cause=" + cause.getClass().getSimpleName();
+        if (response == null) {
+            return new AiRemoteException("AI 流式接口连接失败" + causeDetail, cause);
         }
+        if (!response.isSuccessful()) {
+            return httpFailure(response);
+        }
+        MediaType contentType = MediaType.parse(response.header("Content-Type", ""));
+        if (contentType == null || !"text".equals(contentType.type()) || !"event-stream".equals(contentType.subtype())) {
+            return new AiRemoteException("AI 上游响应类型不是 text/event-stream, httpStatus=" + response.code(), cause);
+        }
+        return new AiRemoteException("AI 上游流读取失败, httpStatus=" + response.code() + causeDetail, cause);
     }
 
-    private static String rootMessage(Throwable t) {
-        Throwable cur = t;
-        while (cur.getCause() != null && cur.getCause() != cur) {
-            cur = cur.getCause();
+    private AiRemoteException httpFailure(Response response) {
+        String diagnostic = "AI 上游拒绝请求, httpStatus=" + response.code();
+        if (response.body() != null) {
+            try {
+                JsonNode body = mapper.readTree(response.peekBody(ERROR_BODY_LIMIT_BYTES).string());
+                diagnostic += providerErrorCode(body);
+            } catch (IOException ignored) {
+                // 状态码仍可用于诊断，响应体可能为空、被截断或不是 JSON。
+            }
         }
-        return cur.getMessage() != null ? cur.getMessage() : t.getClass().getSimpleName();
+        return new AiRemoteException(diagnostic);
+    }
+
+    private String providerErrorCode(JsonNode body) {
+        if (body == null) return "";
+        JsonNode error = body.path("error");
+        String code = error.path("code").asText("");
+        if (code.isEmpty()) code = error.path("type").asText("");
+        if (code.isEmpty()) code = body.path("code").asText("");
+        if (!PROVIDER_ERROR_CODE.matcher(code).matches() || (apiKey != null && !apiKey.isBlank() && code.contains(apiKey))) {
+            return "";
+        }
+        return ", providerCode=" + code;
     }
 }

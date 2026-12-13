@@ -4,6 +4,7 @@ import com.financial.news.common.BusinessException;
 import com.financial.news.common.ErrorCode;
 import com.financial.news.dto.request.AiChatRequest;
 import com.financial.news.service.ai.AiGenerationStore.Task;
+import com.financial.news.service.ai.OpenAiCompatibleClient.AiRemoteException;
 import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -74,7 +75,10 @@ public class AiGenerationService {
             }, task.webSearch(), cancellation);
         } catch (Exception e) {
             error = "AI_UPSTREAM_FAILED";
-            if (!cancellation.isCancelled()) log.warn("AI generation {} ended ({})", task.id(), e.getClass().getSimpleName());
+            if (!cancellation.isCancelled()) {
+                String reason = e instanceof AiRemoteException remote ? remote.getMessage() : e.getClass().getSimpleName();
+                log.warn("AI generation {} failed (webSearch={}) {}", task.id(), task.webSearch(), reason);
+            }
         } finally {
             try { store.finish(task, error); }
             catch (Exception e) { log.warn("Cannot finalize AI generation {} ({})", task.id(), e.getClass().getSimpleName()); }
